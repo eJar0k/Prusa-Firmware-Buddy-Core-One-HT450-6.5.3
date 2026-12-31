@@ -1,3 +1,27 @@
+# The SDKs cannot be installed by bootstrap.py on Windows. Allow using prebuilt images instead, see
+# utils/extract_esp_nic.py for getting them from an official release of the same version.
+set(ESP_NIC_PREBUILT_DIR
+    ""
+    CACHE PATH "Directory with prebuilt Wi-Fi images, empty to build them from the sources"
+    )
+if(ESP_NIC_PREBUILT_DIR)
+  set(images "${ESP_NIC_PREBUILT_DIR}/uart_wifi.bin" "${ESP_NIC_PREBUILT_DIR}/bootloader.bin"
+             "${ESP_NIC_PREBUILT_DIR}/partition-table.bin"
+      )
+  foreach(image ${images})
+    if(NOT EXISTS "${image}")
+      message(FATAL_ERROR "Missing prebuilt Wi-Fi image ${image}, see utils/extract_esp_nic.py")
+    endif()
+  endforeach()
+  message(STATUS "Using prebuilt Wi-Fi images from ${ESP_NIC_PREBUILT_DIR}")
+  add_custom_target(esp-firmware DEPENDS ${images})
+  set(ESP_NIC_IMAGES
+      ${images}
+      PARENT_SCOPE
+      )
+  return()
+endif()
+
 if(HAS_EMBEDDED_ESP32)
   set(variant esp32)
   get_dependency_directory("esp-idf" sdk_dir)

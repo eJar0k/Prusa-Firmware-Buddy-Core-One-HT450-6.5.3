@@ -10,7 +10,7 @@ function(add_puppy_firmware)
   # Pass extra arguments to the build command of puppies, sadly the ExternalProject_Add command
   # creates a new CMake environment, so we need to manually pass the variables
   set(extra_args)
-  foreach(variable CMAKE_TOOLCHAIN_FILE ARM_TOOLCHAIN_DIR NO_CCACHE DISABLE_LTO)
+  foreach(variable CMAKE_TOOLCHAIN_FILE ARM_TOOLCHAIN_DIR NO_CCACHE DISABLE_LTO ESP_NIC_PREBUILT_DIR)
     if(NOT "${${variable}}" STREQUAL "")
       list(APPEND extra_args "-D${variable}=${${variable}}")
     endif()
