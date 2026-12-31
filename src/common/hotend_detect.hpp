@@ -6,7 +6,10 @@
 
 /// HT (PT1000) hotend nozzle-temperature ceiling. A compile-time constant (not the runtime
 /// Hotend::max_nozzle_temp()) so it can gate a static_assert on the HT filament presets.
-inline constexpr int16_t ht_hotend_max_nozzle_temp = 415;
+/// HT450: raised from the official 415. The highest settable target is
+/// HEATER_MAXTEMP_SAFETY_MARGIN (15) lower, that is 450 °C.
+/// temptable_1010 must reach above this value, otherwise MAXTEMP can never trigger.
+inline constexpr int16_t ht_hotend_max_nozzle_temp = 465;
 
 /// Whether boot may still have to ask the user which hotend is installed.
 ///

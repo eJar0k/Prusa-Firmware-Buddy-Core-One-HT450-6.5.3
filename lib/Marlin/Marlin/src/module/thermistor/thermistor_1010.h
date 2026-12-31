@@ -23,31 +23,41 @@
 
 #define REVERSE_TEMP_SENSOR_RANGE_1010 1
 
-// Pt1000 with 1k0 pullup
+/// 10-bit ADC reading (0 - 1024, with fractions) of a PT1000 with a 1k pullup resistor
+/// IEC 60751, valid for 0 to 850 °C
+constexpr double pt1000_1k_adc(double celsius) {
+  const double resistance = 1000.0 * (1.0 + 3.9083e-3 * celsius - 5.775e-7 * celsius * celsius);
+  return 1024.0 * resistance / (resistance + 1000.0);
+}
+
+#define PT1000_1K_ROW(CELSIUS) { OV(pt1000_1k_adc(CELSIUS)), CELSIUS }
+
 // PT1000 temperature sensor with 1k pullup resistor
-// Precise ADC values calculated for PT1000 with voltage divider
-const short temptable_1010[][2] PROGMEM = {
-  { OV( 512),   0 },
-  { OV( 536),  25 },
-  { OV( 557),  50 },
-  { OV( 577),  75 },
-  { OV( 595), 100 },
-  { OV( 611), 125 },
-  { OV( 626), 150 },
-  { OV( 640), 175 },
-  { OV( 653), 200 },
-  { OV( 665), 225 },
-  { OV( 676), 250 },
-  { OV( 686), 275 },
-  { OV( 696), 300 },
-  { OV( 705), 325 },
-  { OV( 713), 350 },
-  { OV( 721), 375 },
-  { OV( 729), 400 },
-  // Projected values above the operating range, computed from IEC 60751 (PT1000 class B,
-  // R0=1000Ω, A=3.9083e-3, B=-5.775e-7) with a 1kΩ pullup. Required so
-  // MarlinTemptableRawMinMax::compute() can establish a safety threshold above
-  // the HT hotend max nozzle temperature (415°C) — without these the threshold collapses to the last real entry (400°C).
-  { OV( 736), 425 },
-  { OV( 743), 450 }
+// HT450: OV() keeps 1/16 of a count, so the values are not rounded to whole counts here: at 400 °C
+// one count is more than 3 °C.
+constexpr short temptable_1010[][2] PROGMEM = {
+  PT1000_1K_ROW(  0),
+  PT1000_1K_ROW( 25),
+  PT1000_1K_ROW( 50),
+  PT1000_1K_ROW( 75),
+  PT1000_1K_ROW(100),
+  PT1000_1K_ROW(125),
+  PT1000_1K_ROW(150),
+  PT1000_1K_ROW(175),
+  PT1000_1K_ROW(200),
+  PT1000_1K_ROW(225),
+  PT1000_1K_ROW(250),
+  PT1000_1K_ROW(275),
+  PT1000_1K_ROW(300),
+  PT1000_1K_ROW(325),
+  PT1000_1K_ROW(350),
+  PT1000_1K_ROW(375),
+  PT1000_1K_ROW(400),
+  PT1000_1K_ROW(425),
+  PT1000_1K_ROW(450),
+  // Above the operating range. The lookup saturates at the last entry, so the table has to continue
+  // above the HT hotend max nozzle temperature (465 °C). Without these the MAXTEMP threshold
+  // collapses to the last entry, or is never reached.
+  PT1000_1K_ROW(475),
+  PT1000_1K_ROW(500)
 };

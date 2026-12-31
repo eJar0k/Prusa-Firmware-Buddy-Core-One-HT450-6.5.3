@@ -5,6 +5,7 @@ add_executable(
   )
 target_include_directories(
   marlin_temptable_tests PRIVATE stub_include_temptable ${CMAKE_SOURCE_DIR}/lib/Marlin/Marlin/src
+                                 ${CMAKE_SOURCE_DIR}/src/common
   )
 add_catch_test(marlin_temptable_tests)
 

@@ -79,6 +79,7 @@
 #include <i18n.h>
 #include <option/has_chamber_api.h>
 #include <option/has_htcontroller.h>
+#include <option/has_ht_hotend.h>
 #if HAS_CHAMBER_API()
 #include "feature/chamber/chamber.hpp"
 #endif
@@ -924,7 +925,12 @@ void Temperature::isr() {
       break;
 
     #if HAS_TEMP_ADC_0
-      case MeasureTemp_0: temp_hotend.sample(analogRead(TEMP_0_PIN)); break;
+      #if HAS_HT_HOTEND()
+        // HT450: full 12-bit samples, LocalHotend::isr_on_readings_ready scales the sum back
+        case MeasureTemp_0: temp_hotend.sample(AdcGet::nozzle_12bit()); break;
+      #else
+        case MeasureTemp_0: temp_hotend.sample(analogRead(TEMP_0_PIN)); break;
+      #endif
     #endif
 
     #if HAS_LOCAL_BED()

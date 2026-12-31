@@ -89,7 +89,9 @@ static EarlyClassification detect_hotend(bool stored_is_high_temp) {
 
     // Derive the PT1000 ADC range from the actual temptable (auto-adapts if the table changes)
     constexpr uint16_t detection_margin = 12; // 10-bit ADC counts
-    const auto pt1000_range = MarlinTemptableRawMinMax::compute(TT_NAME(1010), 0, 400);
+    // HT450: The band must cover everything the hotend can reach. A reset at 450 °C would otherwise
+    // read as a clear NTC, and the hot PT1000 would be regulated using the NTC table.
+    const auto pt1000_range = MarlinTemptableRawMinMax::compute(TT_NAME(1010), 0, ht_hotend_max_nozzle_temp);
 
     // Open/short limits are the NTC table's full span, unpadded: its cold end is only a few
     // counts past the coldest supported ambient. Note the NTC inversion: raw_min is the cold end.

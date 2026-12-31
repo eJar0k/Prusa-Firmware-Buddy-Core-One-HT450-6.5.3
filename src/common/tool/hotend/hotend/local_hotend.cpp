@@ -1,6 +1,8 @@
 /// @file
 #include "local_hotend.hpp"
 
+#include <limits>
+
 #include <module/thermistor/thermistors.h>
 #include <module/temperature.h>
 #include <module/temperature/temp_defines.hpp>
@@ -11,6 +13,11 @@
 #if HAS_PLANNER()
     #include <module/planner.h>
     #include <module/stepper.h>
+#endif
+
+#include <option/has_ht_hotend.h>
+#if HAS_HT_HOTEND()
+    #include <adc.hpp>
 #endif
 
 #include <option/has_power_panic.h>
@@ -175,7 +182,15 @@ void LocalHotend::isr_on_readings_ready() {
 
         // Note: Before Hotend refactoring, updating the raw value was waiting for temp_meas_ready
         // Now, we are using std::atomic like sane people, so it shouldn't be necessary
+#if HAS_HT_HOTEND()
+        // HT450: The samples have the full 12 bits. Scale the sum to the units of the temptables
+        // (10-bit reading * OVERSAMPLENR). Dropping the two bits from the sum and not from each
+        // sample keeps the resolution, a PT1000 changes only by 0.3 counts/°C (10-bit) at 400 °C.
+        static_assert(AdcDma1::sample_max * OVERSAMPLENR <= std::numeric_limits<decltype(thermalManager.temp_hotend.acc)>::max());
+        nozzle_raw_temp_ = acc >> AdcDma1::shift_bits;
+#else
         nozzle_raw_temp_ = acc;
+#endif
         acc = 0;
 
         nozzle_raw_temp_range_.check_temperror(nozzle_raw_temp_, (heater_ind_t)tool_.to_raw(), heater_on);

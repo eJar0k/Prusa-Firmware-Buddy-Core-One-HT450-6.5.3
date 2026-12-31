@@ -435,6 +435,11 @@ inline uint16_t nozzle() {
     return adcDma1.get_and_shift_channel(AdcChannel::hotend_T);
 }
 
+/// Nozzle sensor at the full ADC resolution
+inline uint16_t nozzle_12bit() {
+    return adcDma1.get_channel(AdcChannel::hotend_T);
+}
+
 inline uint16_t bed() { return adcDma1.get_and_shift_channel(AdcChannel::heatbed_T); }
     #if (!PRINTER_IS_PRUSA_MK3_5())
 inline uint16_t heatbreakTemp() { return adcDma1.get_and_shift_channel(AdcChannel::heatbreak_T); }
