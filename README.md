@@ -1,3 +1,57 @@
+# Prusa CORE One HT450 firmware (PT1000, 450 °C)
+
+A fork of [Prusa-Firmware-Buddy](https://github.com/prusa3d/Prusa-Firmware-Buddy) **9.2.0** for a CORE One with a PT1000 hotend that is built for more than the 400 °C of the official HT hotend.
+
+> ⚠️ **Safety**
+>
+> Printing at these temperatures can damage the printer and start a fire. You are responsible for validating the whole setup: heater, wiring, connectors, insulation, sensor and airflow. The firmware is provided as is, without any warranty.
+
+## What is different from the official firmware
+
+Since 7.0.0 the official firmware supports a PT1000 hotend (up to 400 °C) and detects it when the printer starts. This fork builds on that support and changes only what is needed for 450 °C:
+
+| | Official 9.2.0 | This fork |
+|---|---|---|
+| Highest nozzle temperature | 400 °C | 450 °C |
+| MAXTEMP error | 415 °C | 465 °C |
+| Nozzle sensor sampling | 10-bit | 12-bit |
+| Restart with the nozzle close to 450 °C | taken for the standard hotend | stays on the PT1000 |
+| Full-screen print progress | remaining time | remaining time and **Next change in** |
+
+*Next change in* is the time to the next filament change (M600) or pause (M601). It needs the `M73 C` lines that PrusaSlicer adds to the G-code when the print contains such a stop.
+
+A standard hotend still works, and keeps its 290 °C limit.
+
+## First start
+
+1. The printer heats the nozzle for a few seconds to find out which hotend is installed. This can take 30 seconds.
+2. If it asks whether **Standard** is the correct hotend and you have a PT1000, answer **No**. With the wrong type, the temperature readings are wrong.
+3. Check that the displayed nozzle temperature matches the room temperature **before** heating.
+4. Run the nozzle heater test in *Control → Calibrations & Tests*. Its limits are made for the official HT hotend, so a lighter heater block may heat too fast for it.
+
+Above 300 °C the print fan is limited to 30 %, the same as in the official firmware.
+
+## Building
+
+```bash
+# once: get the Wi-Fi images from the official release, the ESP SDKs cannot be installed on Windows
+python utils/extract_esp_nic.py COREONE_COREONE+GEN2_firmware_9.2.0.bbf .dependencies/esp8266-nic-prebuilt-9.2.0
+
+python utils/build_ht450.py --revision 1
+```
+
+The result is in `build-9.2.0/products`. Flash the `boot` variant. Unsigned firmware needs the broken appendix, see [Flashing Custom Firmware](#flashing-custom-firmware).
+
+## Credits
+
+- [Prusa Research](https://github.com/prusa3d/Prusa-Firmware-Buddy)
+- [metacollin](https://github.com/metacollin/Prusa-Firmware-Buddy): the original PT1000 work
+- jandslay: the HT450 port for the CORE One 6.3.4 and 6.4.0
+
+The original README follows.
+
+---
+
 # Buddy
 This repository includes source code and firmware releases for the Original Prusa 3D printers based on the 32-bit ARM microcontrollers.
 
