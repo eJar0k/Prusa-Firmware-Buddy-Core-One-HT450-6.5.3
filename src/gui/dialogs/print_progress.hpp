@@ -14,6 +14,8 @@
 #include "window_thumbnail.hpp"
 #include "gcode_info.hpp"
 #include "print_time_module.hpp"
+#include <guiconfig/guiconfig.h>
+#include <array>
 
 class PrintProgress : public DialogTimed {
     enum class ProgressMode_t {
@@ -26,6 +28,13 @@ class PrintProgress : public DialogTimed {
 
     window_text_t estime_label;
     window_text_t estime_value;
+#if HAS_LARGE_DISPLAY()
+    // Middle column: time to the next filament change or pause, shown only if there is one ahead
+    window_text_t change_label;
+    window_text_t change_value;
+    std::array<char, 16> change_value_buffer {};
+    bool change_column_shown = false;
+#endif
     window_text_t info_text;
     WindowPrintProgress progress_bar;
     WindowNumbPrintProgress progress_num;
@@ -39,6 +48,10 @@ class PrintProgress : public DialogTimed {
 
     void UpdateTexts();
     void updateEsTime();
+#if HAS_LARGE_DISPLAY()
+    void update_change_column();
+    void set_change_column_shown(bool set);
+#endif
     uint16_t getTime();
 
     void show_col_text_fields();

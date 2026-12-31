@@ -26,7 +26,8 @@ public:
     static constexpr const char *EN_STR_COUNTDOWN = N_("Remaining time");
     static constexpr const char *EN_STR_TIMESTAMP = N_("Print will end");
 
-    PT_t update_loop(PT_t screen_format, window_text_t *out_print_end, window_text_t *out_print_dur = nullptr);
+    /// @param force_countdown never show the end as a timestamp, always as the (shorter) countdown
+    PT_t update_loop(PT_t screen_format, window_text_t *out_print_end, window_text_t *out_print_dur = nullptr, bool force_countdown = false);
 
     /**
      * @brief Prints time to end (countdown) into the buffer

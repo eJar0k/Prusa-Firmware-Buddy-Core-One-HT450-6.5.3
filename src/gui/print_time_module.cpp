@@ -10,7 +10,7 @@
 #include <config_store/store_instance.hpp>
 #include <guiconfig/guiconfig.h>
 
-PT_t PrintTime::update_loop(PT_t screen_format, window_text_t *out_print_end, [[maybe_unused]] window_text_t *out_print_dur) {
+PT_t PrintTime::update_loop(PT_t screen_format, window_text_t *out_print_end, [[maybe_unused]] window_text_t *out_print_dur, bool force_countdown) {
     // TODO: for MINI - Add time_dur condition
     // TODO: Non-context time <-> context time
     const uint32_t time_to_end = marlin_vars().time_to_end;
@@ -40,7 +40,7 @@ PT_t PrintTime::update_loop(PT_t screen_format, window_text_t *out_print_end, [[
 
         // Countdown (unknown wall time or in a short time)
         const time_t local_cur_sec = time_tools::get_local_time();
-        if (local_cur_sec == time_tools::invalid_time || time_to_end < COUNTDOWN_TIME_S) {
+        if (force_countdown || local_cur_sec == time_tools::invalid_time || time_to_end < COUNTDOWN_TIME_S) {
             time_end_format = PT_t::countdown;
             generate_countdown_string(time_to_end);
             return GuiDefaults::COLOR_VALUE_VALID;

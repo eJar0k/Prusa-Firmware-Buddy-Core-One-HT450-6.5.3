@@ -13,6 +13,7 @@
 #include <guiconfig/guiconfig.h>
 #include <MItem_tools.hpp>
 #include <common/gcode/gcode_info_scan.hpp>
+#include <common/marlin_vars.hpp>
 #include <logging/log.hpp>
 
 LOG_COMPONENT_REF(GUI);
@@ -42,8 +43,13 @@ constexpr size_t inter_col_offsets { 10 };
 
 #if HAS_LARGE_DISPLAY()
 constexpr size_t left_column_width { (GuiDefaults::ProgressThumbnailRect.Width() - text_left_side_offset - icon_right_side_offset - inter_col_offsets * 2) / 3 };
-constexpr size_t middle_column_start_x { text_left_side_offset + left_column_width + inter_col_offsets };
-constexpr size_t middle_column_width { left_column_width };
+// The middle column directly follows the left one, the offset between them is its padding.
+// That way the two columns repaint the whole area of the wide estime_value.
+constexpr size_t middle_column_start_x { text_left_side_offset + left_column_width };
+constexpr size_t middle_column_width { inter_col_offsets + left_column_width + inter_col_offsets };
+
+// The end time as a timestamp needs also the middle column. It is available when no change is ahead.
+constexpr size_t estime_value_wide_width { left_column_width * 2 };
 
 constexpr size_t info_text_width { left_column_width * 2 + inter_col_offsets };
 
@@ -77,19 +83,28 @@ constexpr auto icon_y_baseline {
 
 static_assert(width(progress_num_font) * 4 <= progress_num_width);
 static_assert(height(progress_num_font) <= progress_num_height);
+#if HAS_LARGE_DISPLAY()
+static_assert(middle_column_start_x + middle_column_width <= GuiDefaults::ScreenWidth - progress_num_x_offset);
+static_assert(text_left_side_offset + estime_value_wide_width <= middle_column_start_x + middle_column_width);
+#endif
 
 } // namespace
 
 PrintProgress::PrintProgress(window_t *parent)
     : DialogTimed(config_store().print_progress_time.get() != MI_PRINT_PROGRESS_TIME::config.special_value ? parent : nullptr, GuiDefaults::RectScreen, 1000 * getTime())
     , estime_label(this, Rect16(text_left_side_offset, text_baseline_y, left_column_width, text_label_height), is_multiline::no)
-    , estime_value(this, Rect16(text_left_side_offset, text_baseline_y + text_label_height + text_value_y_offset, left_column_width
-#if HAS_LARGE_DISPLAY() // adding middle_column_width because middle column is currently unused & the left estime_value doesn't have enough space to hold the current version of all the data
-                                 + middle_column_width
+    , estime_value(this, Rect16(text_left_side_offset, text_baseline_y + text_label_height + text_value_y_offset,
+#if HAS_LARGE_DISPLAY()
+                             estime_value_wide_width,
+#else
+                             left_column_width,
 #endif
-                             ,
                              text_value_height),
           is_multiline::no)
+#if HAS_LARGE_DISPLAY()
+    , change_label(this, Rect16(middle_column_start_x, text_baseline_y, middle_column_width, text_label_height), is_multiline::no)
+    , change_value(this, Rect16(middle_column_start_x, text_baseline_y + text_label_height + text_value_y_offset, middle_column_width, text_value_height), is_multiline::no)
+#endif
     , info_text(this, Rect16(text_left_side_offset, text_baseline_y + text_label_height, info_text_width, text_value_height), is_multiline::no)
     , progress_bar(this, Rect16(Left(), GuiDefaults::ProgressThumbnailRect.Height(), Width(), GuiDefaults::ProgressBarHeight))
     , progress_num(this, Rect16(Width() - progress_num_x_offset, progress_num_y_baseline, progress_num_width, progress_num_height))
@@ -109,6 +124,22 @@ PrintProgress::PrintProgress(window_t *parent)
     estime_label.SetPadding({ 0, 0, 0, 0 });
     estime_label.SetAlignment(Align_t::LeftTop());
     estime_label.SetTextColor(COLOR_SILVER);
+
+#if HAS_LARGE_DISPLAY()
+    change_label.set_font(Font::small);
+    change_label.SetPadding({ inter_col_offsets, 0, 0, 0 });
+    change_label.SetAlignment(Align_t::LeftTop());
+    change_label.SetTextColor(COLOR_SILVER);
+    change_label.set_check_overflow(false); // some of the translations are too long
+    change_label.SetText(_("Next change in"));
+    change_label.Hide();
+
+    change_value.set_font(Font::big);
+    change_value.SetPadding({ inter_col_offsets, 0, 0, 0 });
+    change_value.SetAlignment(Align_t::LeftTop());
+    change_value.Hide();
+#endif
+
     updateEsTime();
 
     estime_value.set_font(Font::big);
@@ -139,7 +170,52 @@ void PrintProgress::show_col_text_fields() {
 void PrintProgress::hide_col_text_fields() {
     estime_label.Hide();
     estime_value.Hide();
+#if HAS_LARGE_DISPLAY()
+    set_change_column_shown(false);
+#endif
 }
+
+#if HAS_LARGE_DISPLAY()
+void PrintProgress::set_change_column_shown(bool set) {
+    if (change_column_shown == set) {
+        return;
+    }
+    change_column_shown = set;
+
+    change_label.set_visible(set);
+    change_value.set_visible(set);
+
+    Rect16 rect = estime_value.GetRect();
+    rect = Rect16::Width_t { static_cast<uint16_t>(set ? left_column_width : estime_value_wide_width) };
+    estime_value.SetRect(rect);
+    estime_value.Invalidate();
+
+    // Switch between the timestamp and the countdown right away, not with the next change of the time
+    time_end_format = PT_t::init;
+}
+
+void PrintProgress::update_change_column() {
+    // Set by M73 C/D, the slicer emits it for M600 and M601
+    const uint32_t time_to_change = marlin_vars().time_to_pause;
+    const bool change_ahead = (time_to_change != marlin_server::TIME_TO_END_INVALID);
+    set_change_column_shown(change_ahead);
+    if (!change_ahead) {
+        return;
+    }
+
+    std::array<char, std::tuple_size_v<decltype(change_value_buffer)>> new_value;
+    PrintTime::print_formatted_duration(time_to_change, new_value);
+    if (marlin_vars().print_speed != 100) {
+        strlcat(new_value.data(), "?", new_value.size()); // same marker as on the printing screen
+    }
+
+    if (strcmp(new_value.data(), change_value_buffer.data()) != 0) {
+        change_value_buffer = new_value;
+        change_value.SetText(string_view_utf8::MakeRAM(change_value_buffer.data()));
+        change_value.Invalidate(); // SetText does not notice a changed content of the same buffer
+    }
+}
+#endif
 
 void PrintProgress::UpdateTexts() {
     switch (mode) {
@@ -180,7 +256,14 @@ void PrintProgress::updateLoop(visibility_changed_t visibility_changed) {
 }
 
 void PrintProgress::updateEsTime() {
-    PT_t time_format = print_time.update_loop(time_end_format, &estime_value); // cannot return init
+#if HAS_LARGE_DISPLAY()
+    update_change_column();
+    const bool force_countdown = change_column_shown;
+#else
+    constexpr bool force_countdown = false;
+#endif
+
+    PT_t time_format = print_time.update_loop(time_end_format, &estime_value, nullptr, force_countdown); // cannot return init
 
     if (time_format != time_end_format) {
         switch (time_format) {
@@ -196,8 +279,6 @@ void PrintProgress::updateEsTime() {
 
         time_end_format = time_format;
     }
-
-    // TODO: Handle middle column
 }
 
 void PrintProgress::Pause() {

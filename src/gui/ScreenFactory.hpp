@@ -18,7 +18,7 @@ class ScreenFactory {
 #elif HAS_INDX()
     using Storage = std::array<uint8_t, 4400>;
 #else
-    using Storage = std::array<uint8_t, 4192>;
+    using Storage = std::array<uint8_t, 4296>;
 #endif
     alignas(std::max_align_t) static Storage storage;
 
